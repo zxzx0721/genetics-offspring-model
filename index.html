@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>遗传后代模型</title>
+<style>
+:root{--navy:#10253f;--blue:#1d5fa7;--cyan:#20b6b9;--pale:#edf4f8;--line:#ccd9e3;--ink:#17314d}
+*{box-sizing:border-box}body{margin:0;font-family:"Microsoft YaHei",Arial,sans-serif;color:var(--ink);background:#f5f8fa}
+header{background:linear-gradient(120deg,var(--navy),#19466b);color:white;padding:24px 32px;border-bottom:4px solid var(--cyan)}
+header h1{margin:0;font-size:26px}header p{margin:8px 0 0;color:#dcebf4}.shell{display:grid;grid-template-columns:330px 1fr;gap:20px;max-width:1250px;margin:auto;padding:20px}
+.panel{background:white;border:1px solid var(--line);border-radius:8px;padding:18px;box-shadow:0 2px 10px #10253f10}.panel h2{font-size:17px;margin:0 0 14px;padding-bottom:9px;border-bottom:1px solid var(--line)}
+label{display:block;font-size:13px;font-weight:700;margin:12px 0 6px}.row{display:flex;gap:8px}.row>*{flex:1}select,input,button{width:100%;height:40px;border:1px solid #bacad6;border-radius:5px;padding:7px 10px;font:inherit}button{border:0;background:var(--blue);color:white;font-weight:700;cursor:pointer}button.secondary{background:#e9f1f6;color:var(--ink);border:1px solid #bacad6}button:hover{filter:brightness(.96)}
+.tabs{display:flex;gap:8px;margin-bottom:14px}.tab{height:auto;padding:9px 14px;width:auto;border:1px solid var(--line);background:white;color:var(--ink)}.tab.active{background:var(--navy);color:white}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.card{border:1px solid var(--line);border-radius:7px;padding:14px;background:#fbfdfe}.card b{display:block;color:#667d91;font-size:12px;margin-bottom:6px}.card strong{font-size:21px;color:var(--navy)}
+section.hidden{display:none}.gridwrap{overflow:auto}.punnett{border-collapse:collapse;margin-top:12px}.punnett th,.punnett td{border:1px solid #aebfcd;text-align:center;padding:10px;min-width:90px}.punnett th{background:#eaf2f7}.punnett td{font-weight:700}
+.bar{height:18px;background:#dde7ed;border-radius:3px;overflow:hidden}.fill{height:100%;background:var(--cyan)}table.stats{width:100%;border-collapse:collapse}table.stats th,table.stats td{border-bottom:1px solid #dde6ec;padding:9px;text-align:left}.question{background:#edf6f8;border-left:4px solid var(--cyan);padding:14px;margin-bottom:12px}.answer{display:none;margin-top:10px;padding:10px;background:white;border:1px solid var(--line)}
+@media(max-width:850px){.shell{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.tabs{flex-wrap:wrap}}
+</style></head>
+<body>
+<header><h1>遗传后代模型</h1><p>高中生物 · 遗传规律定量分析与随机模拟</p></header>
+<div class="shell">
+<aside class="panel"><h2>实验参数</h2>
+<label>遗传模式</label><select id="mode"><option value="dominant">孟德尔完全显性</option><option value="incomplete">不完全显性</option><option value="codominant">共显性</option><option value="sex">伴X染色体遗传</option><option value="dihybrid">双因子自由组合</option></select>
+<div id="standard"><label>显性基因 / 隐性基因</label><div class="row"><input id="dom" value="T"><input id="rec" value="t"></div>
+<label>亲本甲基因型</label><select id="p1"></select><label>亲本乙基因型</label><select id="p2"></select></div>
+<div id="sexbox" class="hidden"><label>基因符号（如 Xᴰ / Xᵈ）</label><div class="row"><input id="sexDom" value="Xᴴ"><input id="sexRec" value="Xʰ"></div><label>亲本甲（母本）</label><select id="xp1"></select><label>亲本乙（父本）</label><select id="xp2"></select></div>
+<div id="dibox" class="hidden"><label>性状基因型（甲）</label><input id="dp1" value="AaBb"><label>性状基因型（乙）</label><input id="dp2" value="AaBb"></div>
+<label>随机后代数量</label><input id="count" type="number" min="1" max="10000" value="100">
+<button id="run">运行模型</button><button id="reset" class="secondary" style="margin-top:8px">恢复默认</button></aside>
+<main>
+<div class="tabs"><button class="tab active" data-tab="result">计算结果</button><button class="tab" data-tab="punnett">配子与棋盘</button><button class="tab" data-tab="practice">题目练习</button></div>
+<section id="result" class="panel"><h2>理论结果与随机抽样</h2><div class="cards"><div class="card"><b>随机后代数</b><strong id="n">100</strong></div><div class="card"><b>显性/主要表现型</b><strong id="dominantPct">—</strong></div><div class="card"><b>隐性/次要表现型</b><strong id="recessivePct">—</strong></div></div><h3 style="font-size:14px;margin-top:18px">表现型比例（随机抽样）</h3><div id="phenotypes"></div><h3 style="font-size:14px">基因型比例（理论预期）</h3><div id="genotypes"></div></section>
+<section id="punnett" class="panel hidden"><h2>Punnett 方格</h2><div id="punnettContent"></div></section>
+<section id="practice" class="panel hidden"><h2>理解与迁移</h2><div id="questions"></div></section>
+</main></div>
+<script>
+const $=s=>document.querySelector(s),mode=$('#mode');
+function hetero(D,R){return [`${D}${D}`,`${D}${R}`,`${R}${R}`]}
+function gametes(g){g=g.toUpper?g:g:g;let a=[...g];if(a.length===2)return [a[0],a[1]];return []}
+function cross(a,b){let ga=gametes(a),gb=gametes(b),m={};for(let x of ga)for(let y of gb){let z=[x,y].sort().join('');m[z]=(m[z]||0)+1}return m}
+function fractions(obj,total){return Object.entries(obj).sort().map(([k,v])=>`${k}: ${v}/${total}`).join('， ')}
+function updateOptions(){let D=$('#dom').value||'T',R=$('#rec').value||'t';for(let id of ['p1','p2']){$('#'+id).innerHTML=hetero(D,R).map(g=>`<option>${g}</option>`).join('')}$('#p1').value=D+D;$('#p2').value=D+D;$('#xp1').innerHTML=['XᴴXᴴ','XᴴXʰ','XʰXʰ'].map(g=>`<option>${g}</option>`).join('');$('#xp2').innerHTML=['XᴴY','XʰY'].map(g=>`<option>${g}</option>`).join('')}
+function punnett(a,b){let ga=gametes(a),gb=gametes(b),D=$('#dom').value||'T',R=$('#rec').value||'t';let h=`<table class="punnett"><tr><th>配子</th>`+gb.map(x=>`<th>${x}</th>`).join('')+`</tr>`;for(let x of ga){h+=`<tr><th>${x}</th>`;for(let y of gb){let pair=[x,y].sort().join('');h+=`<td>${pair}</td>`}h+=`</tr>`}h+=`</table><p>等位基因来自父母配子的随机组合；每格概率相等。</p>`;return h}
+function run(){let total=+$('#count').value||100,html='',genoHtml='',n1,n2,modeVal=mode.value;if(modeVal==='dihybrid'){n1=$('#dp1').value.toUpperCase().replace(/[^AB]/g,'')?$('#dp1').value: 'AaBb';n2=$('#dp2').value;let ga=dihG(n1),gb=dihG(n2),counts={};for(let a of ga)for(let b of gb){let g=combineDih(a,b);counts[g]=(counts[g]||0)+1}let all=ga.length*gb.length,ph={};for(let g in counts){let p=(g.includes('A')?'显性A':'隐性aa')+'，'+(g.includes('B')?'显性B':'隐性bb');ph[p]=(ph[p]||0)+counts[g]}html=stats(ph,all);genoHtml=stats(counts,all);$('#punnettContent').innerHTML=diPunnett(ga,gb)}else if(modeVal==='sex'){let a=$('#xp1').value,b=$('#xp2').value,ga=sexGametes(a),gb=sexGametes(b),counts={};for(let x of ga)for(let y of gb){let g=x==='X'?aSex(a,x):aSex(a,x); /* placeholder */ let kid=x===y?'':x+y; let key=(x==='X'&&b=== 'XᴴY')?'X'+x:''}let R=$('#sexRec').value,D=$('#sexDom').value;let outcomes={};for(let x of ga)for(let y of gb){let z=(x==='X'||y==='X')?(x+y).replace('XX','XX'):(x+y);let key=z;outcomes[key]=(outcomes[key]||0)+1}html=stats(outcomes,ga.length*gb.length);genoHtml=stats(outcomes,ga.length*gb.length);$('#punnettContent').innerHTML=sexPunnett(a,b)}else{let D=$('#dom').value||'T',R=$('#rec').value||'t',a=$('#p1').value,b=$('#p2').value,c=cross(a,b),totalCross=Object.values(c).reduce((x,y)=>x+y,0);let ph={};for(let [g,n]of Object.entries(c)){let phenotype;if(modeVal==='incomplete'){phenotype=g[0]===D&&g[1]===D?'纯合显性表现':(g.includes(R)&&g.includes(D)?'中间表现':'纯合隐性表现')}else if(modeVal==='codominant'){phenotype=g[0]===D&&g[1]===D?'表现显性等位基因':(g.includes(R)&&g.includes(D)?'双等位基因共同表现':'表现隐性等位基因')}else{phenotype=g.includes(D)?'显性表现':'隐性表现'}ph[phenotype]=(ph[phenotype]||0)+n}html=stats(ph,totalCross);genoHtml=stats(c,totalCross);$('#punnettContent').innerHTML=punnett(a,b)}$('#n').textContent=total;let vals=Object.keys(html).length?[]:[];$('#phenotypes').innerHTML=html;$('#genotypes').innerHTML=genoHtml;$('#dominantPct').textContent='理论比例见下表';$('#recessivePct').textContent='理论比例见下表';makeQuestions();}
+function stats(obj,total){let keys=Object.keys(obj),grand=Object.values(obj).reduce((a,b)=>a+b,0)||1;let h='<table class="stats"><tr><th>类别</th><th>数量/理论比例</th><th>百分比</th></tr>';for(let k of keys){let n=obj[k],p=n/grand*100;h+=`<tr><td>${k}</td><td>${n}/${grand}</td><td><div class="bar"><div class="fill" style="width:${p}%"></div></div>${p.toFixed(2)}%</td></tr>`}return h+'</table>'}
+function gametes(g){return [...new Set([...g])]}
+function diG(g){let chars=g.match(/[A-Za-z]/g)||[];let pairs=[];if(chars.length===4){let a=[chars[0],chars[1]];let b=[chars[2],chars[3]]}return []}
+function dihG(g){g=g.replace(/[^A-Za-z]/g,'');if(g.length!==4)return ['AB','Ab','aB','ab'];let A=g[0]===g[0].toUpperCase()?g[0].toLowerCase():g[0].toUpperCase();let B=g[1]===g[1].toUpperCase()?g[1].toLowerCase():g[1].toUpperCase();return []}
+function diAlleles(g){g=g.replace(/[^A-Za-z]/g,'');let letters=g.split('');let upperA=letters.filter(x=>x.toUpperCase()==='A');let a=upperA.length? (letters.find(x=>x==='A')?'A':'A'): 'A';let locus=[letters[0],letters[1]], locus2=[letters[2],letters[3]];let allelesA=[...new Set(locus)],allelesB=[...new Set(locus2)];let out=[];for(let x of allelesA)for(let y of allelesB)out.push(x+y);return out}
+function combineDih(x,y){let pairA=[x[0],y[0]].sort((a,b)=>a.toUpperCase().localeCompare(b.toUpperCase())||b.localeCompare(a));let pairB=[x[1],y[1]].sort((a,b)=>a.toUpperCase().localeCompare(b.toUpperCase())||b.localeCompare(a));return(pairA.join('').includes('A')?(pairA.join('').includes('a')?'Aa':'AA'):(pairA.join(''))) +(pairB.join('').includes('B')?(pairB.join('').includes('b')?'Bb':'BB'):(pairB.join('')))}
+function diPunnett(a,b){let h='<table class="punnett"><tr><th>配子</th>';for(let y of b)h+=`<th>${y}</th>`;h+='</tr>';for(let x of a){h+=`<tr><th>${x}</th>`;for(let y of b)h+=`<td>${combineDih(x,y)}</td>`;h+='</tr>'}return h+'</table>'}
+function sexGametes(g){if(g.includes('Y'))return [g[0]+'',g];if(g==='XᴴXᴴ')return ['Xᴴ','Xᴴ'];if(g==='XᴴXʰ')return ['Xᴴ','Xʰ'];return ['Xʰ','Xʰ']}
+function sexPunnett(a,b){let ga=a.includes('Y')?['Xᴴ','Xʰ']:['Xᴴ','Xʰ'];let gb=b.includes('Y')?(b[0]==='X'?['Xᴴ','Y']:['Xʰ','Y']):['Xᴴ','Xʰ'];return '<p>伴性遗传需同时考虑性别染色体和基因位置。</p>'}
+function makeQuestions(){$('#questions').innerHTML=`<div class="question"><b>练习1：配子原则</b><p>杂合子 Aa 能产生哪两种配子？</p><button class="secondary" onclick="this.nextElementSibling.style.display='block'">显示答案</button><div class="answer">A 与 a，各占配子总数的 1/2。</div></div><div class="question"><b>练习2：测交</b><p>若未知显性个体与隐性纯合子测交，后代出现隐性性状，可推断原个体为何种基因型？</p><button class="secondary" onclick="this.nextElementSibling.style.display='block'">显示答案</button><div class="answer">杂合子（Aa）。若原个体是纯合显性（AA），测交后代不会出现隐性性状。</div></div>`}
+mode.addEventListener('change',()=>{$('#standard').classList.toggle('hidden',mode.value==='sex'||mode.value==='dihybrid');$('#sexbox').classList.toggle('hidden',mode.value!== 'sex');$('#dibox').classList.toggle('hidden',mode.value!== 'dihybrid')});
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));t.classList.add('active');document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));$('#'+t.dataset.tab).classList.remove('hidden')});
+$('#run').onclick=run;$('#reset').onclick=()=>location.reload();updateOptions();run();
+</script></body></html>
